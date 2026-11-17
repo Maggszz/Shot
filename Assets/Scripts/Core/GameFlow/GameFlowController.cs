@@ -144,7 +144,10 @@ namespace Core.GameFlow
 
             pendingSkillbars--;
 
-            if (lifeSystem.CurrentLives <= 0)
+            // Losing the last life runs the game over synchronously inside
+            // ApplySkillbarResult: it returns to the lobby and resets the lives,
+            // so checking the lives here would let the round continue.
+            if (currentState != GameState.Skillbar)
                 return;
 
             if (pendingSkillbars > 0)
