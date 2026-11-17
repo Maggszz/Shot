@@ -1,0 +1,30 @@
+# Normalize text files to LF in the repository.
+* text=auto
+
+# Code
+*.cs text diff=csharp
+*.shader text
+*.asmdef text
+*.json text
+
+# Unity YAML assets: merge them as text, never as binary.
+*.unity text
+*.prefab text
+*.asset text
+*.mat text
+*.anim text
+*.controller text
+*.meta text
+
+# Binary assets
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.psd binary
+*.aseprite binary
+*.ase binary
+*.ttf binary
+*.otf binary
+*.wav binary
+*.mp3 binary
+*.ogg binary
