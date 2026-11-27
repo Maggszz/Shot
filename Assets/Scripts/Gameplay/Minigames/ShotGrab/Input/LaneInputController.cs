@@ -1,59 +1,56 @@
 ﻿using Gameplay.Minigames.ShotGrab.Player;
+using Rules.Lanes;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace Gameplay.Minigames.ShotGrab.Input
 {
+    /// <summary>
+    /// The finger on a lane moves the hand to that lane. When the finger lifts or
+    /// leaves the lanes, the hand stays on the last selected lane.
+    /// </summary>
     public class LaneInputController : MonoBehaviour
     {
         [SerializeField] private HandController hand;
-        [SerializeField] private float dragSensitivity = 0.01f;
 
-        private Vector2 lastPosition;
-        private bool isDragging;
+        private Camera mainCamera;
+        private LaneSelector selector;
+
+        private void Start()
+        {
+            mainCamera = Camera.main;
+            selector = new LaneSelector(hand.Layout, hand.CurrentLane);
+        }
 
         private void Update()
         {
-            // Si hay touch activo, usar drag táctil
-            if (Touchscreen.current != null &&
-                Touchscreen.current.primaryTouch.press.isPressed)
-            {
-                HandleTouch();
-            }
-            else
-            {
-                // Si no, usar mouse follow
-                HandleMouseFollow();
-            }
+            int lane = selector.Update(ReadPointerWorldY());
+
+            if (lane != hand.CurrentLane)
+                hand.SetLane(lane);
         }
 
-        private void HandleTouch()
+        private float? ReadPointerWorldY()
         {
-            var touch = Touchscreen.current.primaryTouch;
+            Vector2? screenPosition = null;
 
-            Vector2 pos = touch.position.ReadValue();
+            if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.isPressed)
+                screenPosition = Touchscreen.current.primaryTouch.position.ReadValue();
+#if UNITY_EDITOR
+            else if (Mouse.current != null && Mouse.current.leftButton.isPressed)
+                screenPosition = Mouse.current.position.ReadValue();
+#endif
 
-            if (!isDragging)
-            {
-                lastPosition = pos;
-                isDragging = true;
-            }
+            if (!screenPosition.HasValue)
+                return null;
 
-            float deltaY = (pos.y - lastPosition.y) * dragSensitivity;
-            hand.MoveVertical(deltaY);
+            // World units, so the same gesture works on every screen size.
+            Vector3 world = mainCamera.ScreenToWorldPoint(new Vector3(
+                screenPosition.Value.x,
+                screenPosition.Value.y,
+                Mathf.Abs(mainCamera.transform.position.z)));
 
-            lastPosition = pos;
-        }
-
-        private void HandleMouseFollow()
-        {
-            if (Mouse.current == null) return;
-
-            Vector2 screenPos = Mouse.current.position.ReadValue();
-            Vector3 worldPos = Camera.main.ScreenToWorldPoint(screenPos);
-
-            float deltaY = worldPos.y - hand.transform.position.y;
-            hand.MoveVertical(deltaY);
+            return world.y;
         }
     }
 }

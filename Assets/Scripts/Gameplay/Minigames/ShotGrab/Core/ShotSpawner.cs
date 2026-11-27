@@ -19,9 +19,38 @@ namespace Gameplay.Minigames.ShotGrab.Core
         [SerializeField] private bool spawnFromRight = true;
 
         private Coroutine spawnRoutine;
+        private Transform shotsRoot;
+
+        private void Awake()
+        {
+            // Outside the minigame object on purpose: shots must not freeze or hide
+            // when it is deactivated. They are removed with ClearShots instead.
+            shotsRoot = new GameObject("Shots").transform;
+        }
+
+        private void OnDestroy()
+        {
+            if (shotsRoot != null)
+                Destroy(shotsRoot.gameObject);
+        }
+
+        public bool UsesLanes(Transform[] lanes)
+        {
+            if (lanes == null || lanes.Length != laneSpawnPoints.Length)
+                return false;
+
+            for (int i = 0; i < lanes.Length; i++)
+            {
+                if (lanes[i] != laneSpawnPoints[i])
+                    return false;
+            }
+
+            return true;
+        }
 
         public void StartSpawning()
         {
+            StopSpawning();
             spawnRoutine = StartCoroutine(SpawnLoop());
         }
 
@@ -29,6 +58,17 @@ namespace Gameplay.Minigames.ShotGrab.Core
         {
             if (spawnRoutine != null)
                 StopCoroutine(spawnRoutine);
+
+            spawnRoutine = null;
+        }
+
+        public void ClearShots()
+        {
+            if (shotsRoot == null)
+                return;
+
+            foreach (Transform shot in shotsRoot)
+                Destroy(shot.gameObject);
         }
 
         private IEnumerator SpawnLoop()
@@ -55,7 +95,8 @@ namespace Gameplay.Minigames.ShotGrab.Core
             Shot shot = Instantiate(
                 shotPrefab,
                 laneSpawnPoints[lane].position,
-                Quaternion.identity
+                Quaternion.identity,
+                shotsRoot
             );
 
             shot.Init(data, shotSpeed, lane, direction);

@@ -1,4 +1,6 @@
-﻿using Gameplay.Minigames.ShotGrab.Core;
+﻿using System.Linq;
+using Gameplay.Minigames.ShotGrab.Core;
+using Rules.Lanes;
 using UnityEngine;
 
 namespace Gameplay.Minigames.ShotGrab.Player
@@ -6,63 +8,67 @@ namespace Gameplay.Minigames.ShotGrab.Player
     [RequireComponent(typeof(Collider2D))]
     public class HandController : MonoBehaviour
     {
-        [Header("Movement")]
-        [SerializeField] private float minY;
-        [SerializeField] private float maxY;
-
         [Header("Lanes")]
+        [Tooltip("Same lanes, in the same order, as ShotSpawner.laneSpawnPoints.")]
         [SerializeField] private Transform[] lanes;
+
+        [Header("Movement")]
+        [Tooltip("World units per second while the hand moves to the selected lane.")]
+        [SerializeField] private float moveSpeed = 20f;
 
         [Header("Game Flow")]
         [SerializeField] private ShotGrabGame shotGrabGame;
 
-        private float targetY;
+        public LaneLayout Layout { get; private set; }
+        public int CurrentLane { get; private set; }
 
         private void Awake()
         {
-            targetY = transform.position.y;
+            Layout = new LaneLayout(lanes.Select(lane => lane.position.y).ToArray());
+            CurrentLane = Layout.NearestLane(transform.position.y);
         }
 
-        public void MoveVertical(float deltaY)
+        private void Start()
         {
-            targetY = Mathf.Clamp(targetY + deltaY, minY, maxY);
-            transform.position = new Vector3(
-                transform.position.x,
-                targetY,
-                transform.position.z
-            );
+            if (!shotGrabGame.UsesLanes(lanes))
+            {
+                Debug.LogError(
+                    "[HandController] Its lanes do not match ShotSpawner.laneSpawnPoints " +
+                    "(same transforms, same order). Grabs would be checked against the wrong lane.",
+                    this);
+                enabled = false;
+            }
         }
 
-        private void OnTriggerEnter2D(Collider2D other)
+        public void SetLane(int lane)
         {
+            CurrentLane = Mathf.Clamp(lane, 0, Layout.Count - 1);
+        }
+
+        private void Update()
+        {
+            Vector3 position = transform.position;
+            position.y = Mathf.MoveTowards(position.y, Layout.YOf(CurrentLane), moveSpeed * Time.deltaTime);
+            transform.position = position;
+        }
+
+        // Enter and Stay: a shot already touching the hand is grabbed as soon as the
+        // hand reaches its lane, not only on the frame it first touched.
+        private void OnTriggerEnter2D(Collider2D other) => TryGrab(other);
+
+        private void OnTriggerStay2D(Collider2D other) => TryGrab(other);
+
+        private void TryGrab(Collider2D other)
+        {
+            if (!enabled || !shotGrabGame.IsRunning)
+                return;
+
             Shot shot = other.GetComponent<Shot>();
-            if (shot == null) return;
+            if (shot == null || shot.IsConsumed || shot.LaneIndex != CurrentLane)
+                return;
 
-            int handLane = GetCurrentLaneIndex();
-
-            if (shot.LaneIndex == handLane)
-            {
-                shot.Consume();
-                shotGrabGame.NotifyShotGrabbed(shot.Data);
-            }
-        }
-
-        private int GetCurrentLaneIndex()
-        {
-            float closest = float.MaxValue;
-            int index = 0;
-
-            for (int i = 0; i < lanes.Length; i++)
-            {
-                float dist = Mathf.Abs(transform.position.y - lanes[i].position.y);
-                if (dist < closest)
-                {
-                    closest = dist;
-                    index = i;
-                }
-            }
-
-            return index;
+            shot.Consume();
+            shotGrabGame.NotifyShotGrabbed(shot.Data);
         }
     }
 }

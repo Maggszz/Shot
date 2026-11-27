@@ -63,8 +63,15 @@ namespace Gameplay.Minigames.ShotGrab.Core
             }
         }
 
+        // Destroy happens at the end of the frame, and the trigger can fire more than
+        // once before that, so a shot remembers it was already taken.
+        public bool IsConsumed { get; private set; }
+
         public void Consume()
         {
+            if (IsConsumed) return;
+
+            IsConsumed = true;
             Destroy(gameObject);
         }
     }
