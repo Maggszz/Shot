@@ -36,7 +36,8 @@ namespace Gameplay.Minigames.ShotGrab.Input
 
             if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.isPressed)
                 screenPosition = Touchscreen.current.primaryTouch.position.ReadValue();
-#if UNITY_EDITOR
+            // Mouse for the editor and desktop builds; phones use touch only.
+#if UNITY_EDITOR || UNITY_STANDALONE
             else if (Mouse.current != null && Mouse.current.leftButton.isPressed)
                 screenPosition = Mouse.current.position.ReadValue();
 #endif
